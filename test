@@ -1,0 +1,207 @@
+-- 1. Setup ScreenGui
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "MM2PremiumGui"
+screenGui.Parent = game.Players.LocalPlayer:WaitForChild("PlayerGui")
+screenGui.ResetOnSpawn = false
+screenGui.DisplayOrder = 999 
+screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+-- 2. Main Frame
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(0, 320, 0, 190)
+mainFrame.Position = UDim2.new(0.5, -160, 0.5, -95)
+mainFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
+mainFrame.BorderSizePixel = 0
+mainFrame.Active = true 
+mainFrame.Parent = screenGui
+
+Instance.new("UICorner", mainFrame).CornerRadius = UDim.new(0, 12)
+
+-- 3. THE GRADIENT BORDER
+local mainStroke = Instance.new("UIStroke")
+mainStroke.Thickness = 2
+mainStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+mainStroke.Parent = mainFrame
+
+local gradient = Instance.new("UIGradient")
+gradient.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 105, 180))
+})
+gradient.Parent = mainStroke
+
+-- 4. Close Button
+local closeButton = Instance.new("TextButton")
+closeButton.Size = UDim2.new(0, 24, 0, 24)
+closeButton.Position = UDim2.new(1, -28, 0, 8)
+closeButton.BackgroundColor3 = Color3.fromRGB(45, 45, 60)
+closeButton.Text = "X"
+closeButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+closeButton.Font = Enum.Font.GothamBold
+closeButton.TextSize = 14
+closeButton.ZIndex = 10 
+closeButton.Parent = mainFrame
+Instance.new("UICorner", closeButton).CornerRadius = UDim.new(0, 6)
+closeButton.MouseButton1Click:Connect(function() screenGui:Destroy() end)
+
+-- 5. Content Layout
+local contentFrame = Instance.new("Frame")
+contentFrame.Size = UDim2.new(1, 0, 1, 0)
+contentFrame.BackgroundTransparency = 1
+contentFrame.Parent = mainFrame
+
+local layout = Instance.new("UIListLayout")
+layout.Parent = contentFrame
+layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+layout.Padding = UDim.new(0, 12)
+layout.SortOrder = Enum.SortOrder.LayoutOrder
+
+-- 6. Title
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 50)
+title.BackgroundTransparency = 1
+title.Text = "MM2 Trade Freeze Premium"
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 18
+title.LayoutOrder = 1
+title.Parent = contentFrame
+
+-- 7. LOADING & STATUS ASSETS
+local statusContainer = Instance.new("Frame")
+statusContainer.Size = UDim2.new(0, 260, 0, 40) 
+statusContainer.BackgroundTransparency = 1
+statusContainer.LayoutOrder = 2
+statusContainer.Parent = contentFrame
+
+-- Loading Text (The cycling dots)
+local loadingText = Instance.new("TextLabel")
+loadingText.Size = UDim2.new(1, 0, 0, 20)
+loadingText.BackgroundTransparency = 1
+loadingText.Text = "Loading."
+loadingText.TextColor3 = Color3.fromRGB(200, 200, 200)
+loadingText.Font = Enum.Font.Gotham
+loadingText.TextSize = 14
+loadingText.Parent = statusContainer
+
+-- Progress Bar Background
+local progressBg = Instance.new("Frame")
+progressBg.Size = UDim2.new(1, 0, 0, 10)
+progressBg.Position = UDim2.new(0, 0, 1, -10)
+progressBg.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
+progressBg.Parent = statusContainer
+Instance.new("UICorner", progressBg)
+
+local progressBar = Instance.new("Frame")
+progressBar.Size = UDim2.new(0, 0, 1, 0)
+progressBar.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+progressBar.Parent = progressBg
+Instance.new("UICorner", progressBar)
+
+-- Success Text
+local successText = Instance.new("TextLabel")
+successText.Size = UDim2.new(1, 0, 1, 0)
+successText.BackgroundTransparency = 1
+successText.Text = "Trade successfully frozen"
+successText.TextColor3 = Color3.fromRGB(255, 50, 50) 
+successText.Font = Enum.Font.GothamBold
+successText.TextSize = 14
+successText.Visible = false
+successText.Parent = statusContainer
+
+-- 8. Main Buttons (Hidden initially)
+local function createButton(text, order)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(0, 260, 0, 45)
+    btn.BackgroundColor3 = Color3.fromRGB(45, 45, 60)
+    btn.Text = text
+    btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 16
+    btn.LayoutOrder = order
+    btn.Visible = false -- Hidden for loading
+    btn.Parent = contentFrame
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
+    return btn
+end
+
+local freezeBtn = createButton("Freeze Trade", 3)
+local acceptBtn = createButton("Auto Accept Trade", 4)
+
+-- 9. LOGIC & ANIMATIONS
+local TS = game:GetService("TweenService")
+
+-- Border Rotation
+task.spawn(function()
+    while task.wait() do
+        gradient.Rotation = (gradient.Rotation + 1) % 360
+    end
+end)
+
+-- INITIAL LOADING SEQUENCE
+task.spawn(function()
+    local dotCount = 1
+    local loadingActive = true
+    
+    -- Cycle dots animation
+    task.spawn(function()
+        while loadingActive do
+            loadingText.Text = "Loading" .. string.rep(".", dotCount)
+            dotCount = (dotCount % 3) + 1
+            task.wait(0.5)
+        end
+    end)
+    
+    -- Fill bar over 10 seconds
+    local loadTween = TS:Create(progressBar, TweenInfo.new(10, Enum.EasingStyle.Linear), {Size = UDim2.new(1, 0, 1, 0)})
+    loadTween:Play()
+    loadTween.Completed:Wait()
+    
+    -- Cleanup loading and show buttons
+    loadingActive = false
+    statusContainer.Visible = false
+    freezeBtn.Visible = true
+    acceptBtn.Visible = true
+end)
+
+-- FREEZE BUTTON LOGIC
+local isFreezing = false
+freezeBtn.MouseButton1Click:Connect(function()
+    if isFreezing then return end
+    isFreezing = true
+    
+    loadingText.Visible = false
+    statusContainer.Visible = true
+    progressBg.Visible = true
+    successText.Visible = false
+    progressBar.Size = UDim2.new(0, 0, 1, 0)
+    mainFrame.Size = UDim2.new(0, 320, 0, 220) 
+    
+    local t = TS:Create(progressBar, TweenInfo.new(3, Enum.EasingStyle.Quad), {Size = UDim2.new(1, 0, 1, 0)})
+    t:Play()
+    
+    t.Completed:Connect(function()
+        progressBg.Visible = false 
+        successText.Visible = true 
+        task.wait(2) 
+        statusContainer.Visible = false
+        mainFrame.Size = UDim2.new(0, 320, 0, 190) 
+        isFreezing = false
+    end)
+end)
+
+-- 10. DRAGGING LOGIC
+local UIS = game:GetService("UserInputService")
+local dragging, dragStart, startPos
+mainFrame.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = true dragStart = input.Position startPos = mainFrame.Position
+        input.Changed:Connect(function() if input.UserInputState == Enum.UserInputState.End then dragging = false end end)
+    end
+end)
+UIS.InputChanged:Connect(function(input)
+    if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+        local delta = input.Position - dragStart
+        mainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
